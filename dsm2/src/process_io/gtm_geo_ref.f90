@@ -16,7 +16,7 @@ module gtm_geo_ref
     integer, parameter :: geo_wind   = 4
     integer, parameter :: geo_solar  = 5
     integer, parameter :: geo_atmpr  = 6
-    
+
     character(len=8), parameter :: geo_var_name(n_geo_var) = &
         [character(len=8) :: 'cloud', 'dry_bulb', 'wet_bulb', 'wind', 'solar', 'atm_pressure']
 
