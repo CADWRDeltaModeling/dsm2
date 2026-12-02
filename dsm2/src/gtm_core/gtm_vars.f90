@@ -899,6 +899,8 @@ module gtm_vars
          integer :: channo(n_chan*2,10)
          integer :: chan_direction(n_chan*2,10) !toward node=1, away node=0
          integer :: i, j, k
+         logical :: found_non_sequential_chan
+         found_non_sequential_chan = .false.
          n_non_sequential = 0
          nchan2node = 0
          channo = 0
@@ -912,9 +914,17 @@ module gtm_vars
              chan_direction(chan_geom(i)%down_node,nchan2node(chan_geom(i)%down_node)) = 1
          enddo
          do i = 1, n_chan*2
-             if ((nchan2node(i).eq.2) .and. (chan_direction(i,2).eq.chan_direction(i,1))) write(*,*) "Warning! Non-Sequential Channel Number, check channel no.", chan_geom(channo(i,1))%channel_num
+             if ((nchan2node(i).eq.2) .and. (chan_direction(i,2).eq.chan_direction(i,1))) then
+                 write(*,*) "Error! Non-Sequential Channel Number, check channel no.", chan_geom(channo(i,1))%channel_num
+                 found_non_sequential_chan = .true.
+             end if
              if ((nchan2node(i).eq.2) .and. (channo(i,1)-channo(i,2))*(chan_direction(i,2)-chan_direction(i,1)).ne.1) n_non_sequential = n_non_sequential + 1
          end do
+         if (found_non_sequential_chan) then
+            write(*,*) "Exiting due to non-sequential channels."
+            call exit(1) 
+         end if
+         
          j = 0
          allocate(non_sequential(n_non_sequential))
          do i = 1, n_chan*2
