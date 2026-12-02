@@ -19,6 +19,7 @@
 !!</license>
 
 module virt_xsect
+    use constants, only: dp
     use network
     use common_xsect, disabled => virt_xsect    !@# variable name same as module name.
     use grid_data, only: chan_geom
@@ -723,9 +724,9 @@ contains
         return
     end subroutine
 
+    !> This subroutine interpolates z centroid values in the vertical direction.
     subroutine interp_z_centroid(rsecno, secno, channo, assgindex, virtelev, zc)
 
-        !-----This subroutine interpolates z centroid values in the vertical direction.
         use common_xsect, disabled => virt_xsect    !@# variable name same as module name.
         implicit none
 
@@ -738,15 +739,16 @@ contains
             eindex, &             ! function to calculate elevation array index
             ei                  ! stores value of eindex
 
-        real*8 &
-            zc, &                  ! z centroid at current elevation
-            aprev, &              ! area at previous width
-            Arect, &              ! area of rectangular portion of current trapezoid
-            Atria, &              ! area of triangular portion of current trapezoid
-            Cprev, &              ! Z centroid at previous width
-            Crect, &              ! Z centroid of rectangular portion of current trap.
-            Ctria, &              ! Z centroid of triangular portion of current trap.
-            trap_height         ! height of current trapezoid
+        real(dp), intent(out) :: zc
+            !! z centroid at current elevation
+        real(dp) &
+            Aprev, &               ! cumulative area through the previous layer
+            Cprev, &               ! cumulative centroid through the previous layer
+            bottom_width, &        ! width at the bottom of the current trapezoid
+            top_width, &           ! width at the top of the current trapezoid
+            trap_height, &         ! height of the current trapezoid
+            trap_area, &           ! area of the current trapezoid
+            trap_centroid          ! vertical centroid of the current trapezoid
 
         !-----statement function to calculate index of elevation array
         eindex(channo, virtelev) = elev_index(channo) + virtelev - 1
@@ -760,26 +762,16 @@ contains
             assgindex = assgindex - 1
         end do
 
-        !-----to interpolate z centroid values, find centroids and areas of
-        !-----rectangular and triangular portions of area between the two layers.
+        ! Update the centroid by adding the current trapezoidal layer.
         Aprev = temparea(rsecno, virtelev - 1)
-        Arect = min(tempwidth(rsecno, virtelev), tempwidth(rsecno, virtelev - 1))* &
-                trap_height
-        Atria = abs(0.5*(tempwidth(rsecno, virtelev) - tempwidth(rsecno, virtelev - 1)) &
-                    *trap_height)
         Cprev = tempz_centroid(rsecno, virtelev - 1)
-        Crect = virt_elevation(ei) + trap_height/2.
-
-        if (tempwidth(rsecno, virtelev) > tempwidth(rsecno, virtelev - 1)) then
-            Ctria = virt_elevation(ei) + (2./3.)*trap_height
-        elseif (tempwidth(rsecno, virtelev) < &
-                tempwidth(rsecno, virtelev - 1)) then
-            Ctria = virt_elevation(ei) + (1./3.)*trap_height
-        elseif (tempwidth(rsecno, virtelev) == &
-                tempwidth(rsecno, virtelev - 1)) then
-            Ctria = 0.
-        end if
-        zc = ((Aprev*Cprev) + (Arect*Crect) + (Atria*Ctria))/(Aprev + Arect + Atria)
+        bottom_width = tempwidth(rsecno, virtelev - 1)
+        top_width = tempwidth(rsecno, virtelev)
+        trap_area = 0.5_dp * (bottom_width + top_width) * trap_height
+        trap_centroid = virt_elevation(ei - 1) + &
+            trap_height * (bottom_width + 2.0_dp * top_width) / &
+            (3.0_dp * (bottom_width + top_width))
+        zc = (Aprev * Cprev + trap_area * trap_centroid) / (Aprev + trap_area)
 
         return
     end subroutine

@@ -1,6 +1,9 @@
 module test_hydro_gtm
+    use constants, only: dp
+    use common_xsect, only: elev_index, irreg_geom, virt_elevation
     use floweq1d_ds, only: ec_to_density
     use common_xsect, only: calc_layer_centroid
+    use virt_xsect, only: interp_z_centroid, temparea, tempwidth, tempz_centroid
     use testdrive, only: new_unittest, unittest_type, check, error_type
 
     public :: collect_hydro_gtm
@@ -12,7 +15,9 @@ contains
 
         testsuite = [ &
                     new_unittest("calc_ec_to_density", test_ec_to_density), &
-                    new_unittest("calc_layer_centroid", test_calc_centroid) &
+                    new_unittest("calc_layer_centroid", test_calc_centroid), &
+                    new_unittest("interp_z_centroid_expanding_layer", test_interp_z_centroid_expanding), &
+                    new_unittest("interp_z_centroid_narrowing_layer", test_interp_z_centroid_narrowing) &
                     ]
     end subroutine collect_hydro_gtm
 
@@ -59,6 +64,55 @@ contains
            thr=tolerance)
 
     end subroutine test_calc_centroid
+
+    subroutine test_interp_z_centroid_expanding(error)
+        implicit none
+        type(error_type), allocatable, intent(out) :: error
+        real(dp) :: zc
+        real(dp), parameter :: expected_result = 22.0_dp/15.0_dp
+        real(dp), parameter :: tolerance = 1.0e-7_dp
+
+        call setup_interp_z_centroid(2.0_dp, 4.0_dp)
+        call interp_z_centroid(1, 1, 1, 1, 2, zc)
+        call check(error, &
+                   actual=zc, &
+                   expected=expected_result, &
+                   message="expanding layer centroid must use the lower elevation", &
+                   thr=tolerance)
+    end subroutine test_interp_z_centroid_expanding
+
+    subroutine test_interp_z_centroid_narrowing(error)
+        implicit none
+        type(error_type), allocatable, intent(out) :: error
+        real(dp) :: zc
+        real(dp), parameter :: expected_result = 4.0_dp/3.0_dp
+        real(dp), parameter :: tolerance = 1.0e-7_dp
+
+        call setup_interp_z_centroid(4.0_dp, 2.0_dp)
+        call interp_z_centroid(1, 1, 1, 1, 2, zc)
+        call check(error, &
+                   actual=zc, &
+                   expected=expected_result, &
+                   message="narrowing layer centroid must use the lower elevation", &
+                   thr=tolerance)
+    end subroutine test_interp_z_centroid_narrowing
+
+    subroutine setup_interp_z_centroid(prev_width, width)
+        implicit none
+        real(dp), intent(in) :: prev_width, width
+
+        elev_index(1) = 1
+        virt_elevation(1) = 1.0_dp
+        virt_elevation(2) = 3.0_dp
+        if (.not. allocated(irreg_geom(1)%elevation)) then
+            allocate(irreg_geom(1)%elevation(1))
+        end if
+        irreg_geom(1)%elevation(1) = 3.0_dp
+        temparea(1, 1) = 4.0_dp
+        tempwidth(1, 1) = prev_width
+        tempwidth(1, 2) = width
+        tempz_centroid(1, 1) = 0.5_dp
+    end subroutine setup_interp_z_centroid
 end module test_hydro_gtm
 
 
