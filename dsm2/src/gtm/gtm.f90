@@ -73,7 +73,7 @@ module dsm2gtm
     use mercury_state_variables
     use mercury_fluxes
     use mercury_initialize  !added dhh***
-    use gtm_heat, only: set_heat_temp_index, init_temperature_from_inp, i_temp
+    use gtm_heat, only: set_heat_temp_index, init_temperature_from_inp, i_temp, check_geo_ref_met_setup
     use common_qual, only: init_conc_resv_temp => init_conc
 
     implicit none
@@ -279,6 +279,7 @@ subroutine gtm_prepare_loop()
     call assign_met_indices
     call allocate_met_arrays(n_cell)
     call assign_geo_ref_cells
+    call check_geo_ref_met_setup
     call set_heat_temp_index
     fill_hydro_info => hydro_info
     fill_hydro_network => gtm_network_data
