@@ -238,9 +238,10 @@ module gtm_heat
         vpair = vpwb-0.000367d0*atmpr*(dryblb-wetblb)*(one+(wetblb-32.0d0)/1571.0d0)
         cnl = cloud*10.0d0 + 1.0d0
         nl = int(cnl)
+        tsolhr = zero
 
         if ((sts.le.stb) .or. (str.ge.ste)) then
-             goto 30
+             goto 31
         elseif ((str.gt.stb).and.(str.lt.ste)) then
             tb = str - 12.0d0 - deltsl + eqtime
             te = ste - 12.0d0 - deltsl + eqtime
@@ -263,7 +264,7 @@ module gtm_heat
             y = alpha/y
             alpha = atan(y)
         end if
-        if (alpha.lt.0.01) goto 30
+        if (alpha.lt.0.01) goto 31
 
         ! compute reflectivity coefficient (rs)
         if (nl.eq.1) then
@@ -284,14 +285,14 @@ module gtm_heat
         end if
         rs = ar*(con3*alpha)**br
 
-
         ! compute net solar radiation for the time interval delta t
         ! solar is measured (W/m^2), already accounts for cloud attenuation;
         ! convert to btu/(sq ft-hr) and apply surface albedo (1-rs) only
-        tsolhr = solar*0.3170d0*(one-rs)
-        goto 31
-30      tsolhr = zero
-31      clc=1.0d0+0.17d0*cloud**2
+        if (rs < one) then
+            tsolhr = solar * 0.3170d0 * (one - rs)
+        end if
+
+31      clc = 1.0d0 + 0.17d0 * cloud ** 2
 
         ! compute heat flux due to long wave atmospheric radiation (ha).
         ha = 0.97*1.73e-09*2.89e-06*(dryblb+460.0)**6*clc
